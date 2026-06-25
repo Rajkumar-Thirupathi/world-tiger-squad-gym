@@ -28,7 +28,8 @@ public class User {
     private boolean enabled = true;
 
     private LocalDateTime createdAt;
-
+    private String resetToken;
+    private LocalDateTime resetTokenExpiry;
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();

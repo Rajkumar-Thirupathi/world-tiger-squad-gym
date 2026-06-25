@@ -1,6 +1,10 @@
 package com.worldtigersquad.controller;
 
 import com.worldtigersquad.model.User;
+import com.worldtigersquad.service.EmailService;
+import com.worldtigersquad.repository.UserRepository;
+import java.time.LocalDateTime;
+import java.util.Random;
 import com.worldtigersquad.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +22,8 @@ import java.util.Optional;
 public class AuthController {
 
     private final UserService userService;
+    private final EmailService emailService;
+    private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
     @PostMapping("/login")
@@ -58,5 +64,60 @@ public class AuthController {
     @GetMapping("/test")
     public ResponseEntity<?> test() {
         return ResponseEntity.ok("World Tiger Squad API is running!");
+    }
+    @PostMapping("/forgot-password")
+    public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> request) {
+        String email = request.get("email");
+
+        Optional<User> userOpt = userRepository.findByEmail(email);
+
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(404).body("No account found with this email!");
+        }
+
+        User user = userOpt.get();
+
+        String resetToken = String.valueOf(new Random().nextInt(900000) + 100000);
+
+        user.setResetToken(resetToken);
+        user.setResetTokenExpiry(LocalDateTime.now().plusMinutes(15));
+        userRepository.save(user);
+
+        try {
+            emailService.sendPasswordResetEmail(email, resetToken);
+            return ResponseEntity.ok("Password reset code sent to your email!");
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("Failed to send email. Please try again.");
+        }
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> request) {
+        String email = request.get("email");
+        String code = request.get("code");
+        String newPassword = request.get("newPassword");
+
+        Optional<User> userOpt = userRepository.findByEmail(email);
+
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(404).body("Account not found!");
+        }
+
+        User user = userOpt.get();
+
+        if (user.getResetToken() == null || !user.getResetToken().equals(code)) {
+            return ResponseEntity.status(400).body("Invalid reset code!");
+        }
+
+        if (user.getResetTokenExpiry() == null || user.getResetTokenExpiry().isBefore(LocalDateTime.now())) {
+            return ResponseEntity.status(400).body("Reset code has expired! Please request a new one.");
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setResetToken(null);
+        user.setResetTokenExpiry(null);
+        userRepository.save(user);
+
+        return ResponseEntity.ok("Password reset successfully! You can now login.");
     }
 }
