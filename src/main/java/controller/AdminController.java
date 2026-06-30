@@ -22,7 +22,6 @@ public class AdminController {
     private final MemberService memberService;
     private final TrainerService trainerService;
 
-    // User Management
     @GetMapping("/users")
     public ResponseEntity<List<User>> getAllUsers() {
         return ResponseEntity.ok(userService.getAllUsers());
@@ -34,7 +33,6 @@ public class AdminController {
         return ResponseEntity.ok("User deleted successfully");
     }
 
-    // Member Management
     @GetMapping("/members")
     public ResponseEntity<List<Member>> getAllMembers() {
         return ResponseEntity.ok(memberService.getAllMembers());
@@ -46,8 +44,7 @@ public class AdminController {
     }
 
     @PutMapping("/members/{id}")
-    public ResponseEntity<Member> updateMember(@PathVariable Long id,
-                                               @RequestBody Member member) {
+    public ResponseEntity<Member> updateMember(@PathVariable Long id, @RequestBody Member member) {
         member.setId(id);
         return ResponseEntity.ok(memberService.updateMember(member));
     }
@@ -58,7 +55,6 @@ public class AdminController {
         return ResponseEntity.ok("Member deleted successfully");
     }
 
-    // Trainer Management
     @GetMapping("/trainers")
     public ResponseEntity<List<Trainer>> getAllTrainers() {
         return ResponseEntity.ok(trainerService.getAllTrainers());
@@ -70,8 +66,7 @@ public class AdminController {
     }
 
     @PutMapping("/trainers/{id}")
-    public ResponseEntity<Trainer> updateTrainer(@PathVariable Long id,
-                                                 @RequestBody Trainer trainer) {
+    public ResponseEntity<Trainer> updateTrainer(@PathVariable Long id, @RequestBody Trainer trainer) {
         trainer.setId(id);
         return ResponseEntity.ok(trainerService.updateTrainer(trainer));
     }

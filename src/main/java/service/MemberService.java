@@ -29,6 +29,10 @@ public class MemberService {
         return memberRepository.findByUserId(userId);
     }
 
+    public Optional<Member> getMemberByUsername(String username) {
+        return memberRepository.findByUser_Username(username);
+    }
+
     public Member updateMember(Member member) {
         return memberRepository.save(member);
     }

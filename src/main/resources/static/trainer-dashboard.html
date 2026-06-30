@@ -833,7 +833,7 @@
 
     <script>
       // Security Check
-      const userRole = localStorage.getItem("role");
+      const userRole = localStorage.getItem("userRole"); // ✅ CORRECT
       if (!userRole || userRole !== "TRAINER") {
         alert("Access Denied! Trainers only.");
         window.location.href = "login.html";

@@ -19,9 +19,21 @@ public class MemberController {
     private final MemberService memberService;
     private final WorkoutPlanService workoutPlanService;
 
+    @PostMapping("/create")
+    public ResponseEntity<Member> createMember(@RequestBody Member member) {
+        return ResponseEntity.ok(memberService.createMember(member));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<Member> getMember(@PathVariable Long id) {
         return memberService.getMemberById(id)
+                .map(ResponseEntity::ok)
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/by-username/{username}")
+    public ResponseEntity<Member> getMemberByUsername(@PathVariable String username) {
+        return memberService.getMemberByUsername(username)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }

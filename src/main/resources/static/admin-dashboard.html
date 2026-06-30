@@ -1092,7 +1092,7 @@
     <script>
       const API = "http://localhost:8081/api";
       // Security Check
-      const userRole = localStorage.getItem("role");
+      const userRole = localStorage.getItem("userRole");
       if (!userRole || userRole !== "ADMIN") {
         alert("Access Denied! Admins only.");
         window.location.href = "login.html";
@@ -1168,28 +1168,63 @@
 
       // Add Trainer
       async function addTrainer() {
-        const data = {
-          username: document.getElementById("tUsername").value,
-          email: document.getElementById("tEmail").value,
-          password: document.getElementById("tPassword").value,
-          role: "TRAINER",
-        };
+        const username = document.getElementById("tUsername").value;
+        const email = document.getElementById("tEmail").value;
+        const password = document.getElementById("tPassword").value;
+        const firstName = document.getElementById("tFirstName").value;
+        const lastName = document.getElementById("tLastName").value;
+
+        if (!username || !password || !firstName || !lastName) {
+          alert("Please fill all fields!");
+          return;
+        }
+
         try {
-          const res = await fetch(API + "/auth/register", {
+          // Step 1: Create User
+          const userRes = await fetch(API + "/auth/register", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(data),
+            body: JSON.stringify({
+              username: username,
+              email: email,
+              password: password,
+              role: "TRAINER",
+            }),
           });
-          if (res.ok) {
-            alert("Trainer added successfully!");
+
+          if (!userRes.ok) {
+            const err = await userRes.text();
+            alert("Error creating user: " + err);
+            return;
+          }
+
+          const user = await userRes.json();
+
+          // Step 2: Create Trainer record linked to user
+          const trainerRes = await fetch(API + "/trainer/add", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              userId: user.id,
+              firstName: firstName,
+              lastName: lastName,
+              specialization:
+                document.getElementById("tSpec").value || "General",
+              experience: document.getElementById("tExp").value || "0",
+              ptFee: document.getElementById("tFee").value || "0",
+              availabilityStatus: "AVAILABLE",
+            }),
+          });
+
+          if (trainerRes.ok) {
+            alert("✅ Trainer added successfully!");
             toggleAddTrainer();
             loadTrainers();
           } else {
-            const err = await res.text();
-            alert("Error: " + err);
+            alert("❌ Error creating trainer profile");
           }
         } catch (e) {
-          alert("Error adding trainer");
+          alert("Error: " + e.message);
         }
       }
 
@@ -1198,7 +1233,6 @@
         alert("Payment feature coming soon!");
       }
 
-      // Load Members
       async function loadMembers() {
         try {
           const res = await fetch(API + "/admin/members");
@@ -1213,14 +1247,14 @@
           tbody.innerHTML = members
             .map(
               (m) => `
-            <tr>
-                <td>${m.user?.username || "N/A"}</td>
-                <td>${m.user?.username || "N/A"}</td>
-                <td>${m.user?.email || "N/A"}</td>
-                <td>${m.phone || "N/A"}</td>
-                <td><span class="badge ${m.membershipStatus === "ACTIVE" ? "active" : "inactive"}">${m.membershipStatus || "N/A"}</span></td>
-                <td><button class="btn-sm btn-red" onclick="deleteMember(${m.id})">Delete</button></td>
-            </tr>`,
+      <tr>
+          <td>${m.firstName || "N/A"}</td>
+          <td>${m.username || "N/A"}</td>
+          <td>${m.email || "N/A"}</td>
+          <td>${m.phone || "N/A"}</td>
+          <td><span class="badge ${m.membershipStatus === "ACTIVE" ? "active" : "inactive"}">${m.membershipStatus || "N/A"}</span></td>
+          <td><button class="btn-sm btn-red" onclick="deleteMember(${m.id})">Delete</button></td>
+      </tr>`,
             )
             .join("");
         } catch (e) {
@@ -1261,7 +1295,7 @@
       // Load Bookings
       async function loadBookings() {
         try {
-          const res = await fetch(API + "/bookings");
+          const res = await fetch(API + "/pt-booking");
           const bookings = await res.json();
           document.getElementById("totalBookings").textContent =
             bookings.length;
@@ -1278,9 +1312,9 @@
             .map(
               (b) => `
             <tr>
-                <td>${b.member?.user?.username || "N/A"}</td>
-                <td>${b.trainer?.firstName || "N/A"}</td>
-                <td>${b.sessionDateTime ? new Date(b.sessionDateTime).toLocaleDateString() : "N/A"}</td>
+                <td>${b.member?.firstName || "N/A"}</td>
+<td>${b.trainer?.firstName || "N/A"}</td>
+<td>${b.bookingDateTime ? new Date(b.bookingDateTime).toLocaleDateString() : "N/A"}</td>
                 <td><span class="badge ${b.status?.toLowerCase()}">${b.status || "N/A"}</span></td>
                 <td>
                     ${
@@ -1355,6 +1389,59 @@
       loadMembers();
       loadTrainers();
       loadBookings();
+      // Function: Approve booking
+      async function approveBooking(bookingId) {
+        if (!confirm("Are you sure you want to APPROVE this booking?")) {
+          return;
+        }
+
+        try {
+          const response = await fetch(
+            API + `/pt-booking/${bookingId}/approve`,
+            {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+            },
+          );
+
+          if (response.ok) {
+            alert("✅ Booking APPROVED!");
+            loadBookings(); // Refresh the table
+          } else {
+            alert("❌ Error approving booking");
+          }
+        } catch (error) {
+          console.error("Error:", error);
+          alert("❌ Connection error");
+        }
+      }
+
+      // Function: Reject booking
+      async function rejectBooking(bookingId) {
+        if (!confirm("Are you sure you want to REJECT this booking?")) {
+          return;
+        }
+
+        try {
+          const response = await fetch(
+            API + `/pt-booking/${bookingId}/reject`,
+            {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+            },
+          );
+
+          if (response.ok) {
+            alert("✅ Booking REJECTED!");
+            loadBookings(); // Refresh the table
+          } else {
+            alert("❌ Error rejecting booking");
+          }
+        } catch (error) {
+          console.error("Error:", error);
+          alert("❌ Connection error");
+        }
+      }
     </script>
   </body>
 </html>

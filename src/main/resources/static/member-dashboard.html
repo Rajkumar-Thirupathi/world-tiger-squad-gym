@@ -1013,13 +1013,14 @@
 
     <script>
       // Security Check
-      const userRole = localStorage.getItem("role");
+      const userRole = localStorage.getItem("userRole");
       if (!userRole || userRole !== "MEMBER") {
         alert("Access Denied! Members only.");
         window.location.href = "login.html";
       }
-
       const username = localStorage.getItem("username") || "Member";
+      let memberId = null;
+
       document.getElementById("memberName").textContent = username;
       document.getElementById("memberInitial").textContent = username
         .charAt(0)
@@ -1030,50 +1031,139 @@
       document.getElementById("profileUsername").value = username;
       document.getElementById("profileName").textContent = username;
 
-      // Load profile data immediately
-      const savedProfile = localStorage.getItem("profile_" + username);
-      console.log("Loading profile for:", username);
-      console.log("Saved profile:", savedProfile);
-      if (savedProfile) {
-        const data = JSON.parse(savedProfile);
-        if (data.firstName)
-          document.getElementById("profileFirstName").value = data.firstName;
-        if (data.lastName)
-          document.getElementById("profileLastName").value = data.lastName;
-        if (data.phone)
-          document.getElementById("profilePhone").value = data.phone;
-        if (data.gender)
-          document.getElementById("profileGender").value = data.gender;
+      // Load member data from backend using userId
+      async function loadMemberData() {
+        try {
+          const userId = localStorage.getItem("userId");
+
+          if (userId) {
+            const response = await fetch(`/api/member/${userId}`);
+            if (response.ok) {
+              const member = await response.json();
+              memberId = member.id;
+
+              // Load profile data from DB
+              if (member.firstName)
+                document.getElementById("profileFirstName").value =
+                  member.firstName;
+              if (member.lastName)
+                document.getElementById("profileLastName").value =
+                  member.lastName;
+              if (member.phone)
+                document.getElementById("profilePhone").value = member.phone;
+              if (member.gender)
+                document.getElementById("profileGender").value = member.gender;
+              // Load photo from DB
+              if (member.profilePhoto) {
+                document.getElementById("photoImg").src = member.profilePhoto;
+                document.getElementById("photoImg").style.display = "block";
+                document.getElementById("photoInitial").style.display = "none";
+                document.getElementById("sidebarAvatar").innerHTML =
+                  '<img src="' +
+                  member.profilePhoto +
+                  '" style="width:100%;height:100%;object-fit:cover;">';
+              }
+              // If no photo in DB, load from localStorage
+              if (!member.profilePhoto) {
+                const savedPhoto = localStorage.getItem("photo_" + username);
+                if (savedPhoto) {
+                  document.getElementById("photoImg").src = savedPhoto;
+                  document.getElementById("photoImg").style.display = "block";
+                  document.getElementById("photoInitial").style.display =
+                    "none";
+                  document.getElementById("sidebarAvatar").innerHTML =
+                    '<img src="' +
+                    savedPhoto +
+                    '" style="width:100%;height:100%;object-fit:cover;">';
+                }
+              }
+              console.log("✅ Member loaded from DB:", member);
+            } else {
+              console.error(
+                "Failed to load member from DB, using localStorage fallback",
+              );
+              loadProfileFromLocalStorage();
+            }
+          } else {
+            console.log("No userId found, using localStorage");
+            loadProfileFromLocalStorage();
+          }
+        } catch (error) {
+          console.error("Error loading member:", error);
+          loadProfileFromLocalStorage();
+        }
       }
 
-      // Load saved photo
-      const savedPhoto = localStorage.getItem("photo_" + username);
-      if (savedPhoto) {
-        document.getElementById("photoImg").src = savedPhoto;
-        document.getElementById("photoImg").style.display = "block";
-        document.getElementById("photoInitial").style.display = "none";
-        document.getElementById("sidebarAvatar").innerHTML =
-          '<img src="' +
-          savedPhoto +
-          '" style="width:100%;height:100%;object-fit:cover;">';
+      // Fallback: Load from localStorage
+      function loadProfileFromLocalStorage() {
+        const savedProfile = localStorage.getItem("profile_" + username);
+        if (savedProfile) {
+          const data = JSON.parse(savedProfile);
+          if (data.firstName)
+            document.getElementById("profileFirstName").value = data.firstName;
+          if (data.lastName)
+            document.getElementById("profileLastName").value = data.lastName;
+          if (data.phone)
+            document.getElementById("profilePhone").value = data.phone;
+          if (data.gender)
+            document.getElementById("profileGender").value = data.gender;
+        }
+
+        // Load saved photo from localStorage
+        const savedPhoto = localStorage.getItem("photo_" + username);
+        if (savedPhoto) {
+          document.getElementById("photoImg").src = savedPhoto;
+          document.getElementById("photoImg").style.display = "block";
+          document.getElementById("photoInitial").style.display = "none";
+          document.getElementById("sidebarAvatar").innerHTML =
+            '<img src="' +
+            savedPhoto +
+            '" style="width:100%;height:100%;object-fit:cover;">';
+        }
       }
 
+      // Load data on page load
+      loadMemberData();
       function previewPhoto(input) {
-        if (input.files && input.files[0]) {
+        // Handle both input element and event
+        if (!input.files) {
+          input = event.target;
+        }
+
+        const file = input.files[0];
+        if (file) {
           const reader = new FileReader();
           reader.onload = function (e) {
             const photoData = e.target.result;
             document.getElementById("photoImg").src = photoData;
             document.getElementById("photoImg").style.display = "block";
             document.getElementById("photoInitial").style.display = "none";
-            localStorage.setItem("photo_" + username, photoData);
-            document.getElementById("sidebarAvatar").innerHTML =
-              '<img src="' +
-              photoData +
-              '" style="width:100%;height:100%;object-fit:cover;">';
-            alert("Profile photo updated! ✅");
+
+            // Save to localStorage (CORRECT)
+            localStorage.setItem(
+              "photo_" + localStorage.getItem("username"),
+              photoData,
+            );
+            console.log("✅ Photo saved to localStorage");
           };
-          reader.readAsDataURL(input.files[0]);
+          reader.readAsDataURL(file);
+        }
+      }
+      async function savePhotoToBackend(photoData) {
+        try {
+          const response = await fetch(`/api/member/${memberId}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: memberId,
+              profilePhoto: photoData,
+            }),
+          });
+          if (response.ok) {
+            console.log("Photo saved to backend");
+          }
+        } catch (error) {
+          console.error("Error saving photo to backend:", error);
         }
       }
 
@@ -1098,7 +1188,7 @@
         if (el) el.classList.add("active");
       }
 
-      function updateProfile() {
+      async function updateProfile() {
         const firstName = document
           .getElementById("profileFirstName")
           .value.trim();
@@ -1108,12 +1198,41 @@
         const phone = document.getElementById("profilePhone").value.trim();
         const gender = document.getElementById("profileGender").value;
 
-        const profileData = { firstName, lastName, phone, gender };
+        const profileData = {
+          id: memberId,
+          firstName,
+          lastName,
+          phone,
+          gender,
+          // ✅ profilePhoto is NOT sent to backend (it stays in localStorage only)
+        };
+
+        // Save to localStorage (backup)
         localStorage.setItem(
           "profile_" + username,
           JSON.stringify(profileData),
         );
-        alert("Profile updated successfully! ✅");
+
+        // Save to backend
+        if (memberId) {
+          try {
+            const response = await fetch(`/api/member/${memberId}`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(profileData),
+            });
+            if (response.ok) {
+              alert("Profile updated successfully! ✅");
+            } else {
+              alert("Error saving to database, but saved locally");
+            }
+          } catch (error) {
+            console.error("Error updating profile:", error);
+            alert("Error saving to database, but saved locally");
+          }
+        } else {
+          alert("Profile updated successfully! ✅");
+        }
       }
 
       async function bookPT() {
@@ -1123,7 +1242,35 @@
           alert("Please select trainer and date!");
           return;
         }
-        alert("PT Session booked! Waiting for admin approval.");
+
+        // Save to backend if memberId exists
+        if (memberId) {
+          try {
+            const response = await fetch(`/api/pt-booking`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                member: { id: memberId },
+                trainer: { id: trainerId },
+                bookingDateTime: dateTime,
+                notes: document.getElementById("bookNotes").value || "",
+              }),
+            });
+            if (response.ok) {
+              alert("PT Session booked! Waiting for admin approval. ✅");
+              document.getElementById("bookTrainer").value = "";
+              document.getElementById("bookDateTime").value = "";
+              document.getElementById("bookNotes").value = "";
+            } else {
+              alert("Error booking PT Session");
+            }
+          } catch (error) {
+            console.error("Error booking PT:", error);
+            alert("Error booking PT Session");
+          }
+        } else {
+          alert("Member ID not found");
+        }
       }
 
       function logout() {

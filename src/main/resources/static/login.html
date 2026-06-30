@@ -560,14 +560,15 @@
           const response = await fetch("http://localhost:8081/api/auth/login", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ username, password }),
+            body: JSON.stringify({ username, password, role: selectedRole }),
           });
 
           if (response.ok) {
             const data = await response.json();
             localStorage.setItem("username", data.username);
-            localStorage.setItem("role", data.role);
-
+            localStorage.setItem("userId", String(data.id).trim());
+            localStorage.setItem("memberId", data.memberId); // ADD THIS LINE
+            localStorage.setItem("userRole", data.role);
             if (data.role === "ADMIN") {
               window.location.href = "admin-dashboard.html";
             } else if (data.role === "TRAINER") {

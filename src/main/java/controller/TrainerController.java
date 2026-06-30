@@ -1,11 +1,14 @@
 package com.worldtigersquad.controller;
 
 import com.worldtigersquad.model.Trainer;
+import com.worldtigersquad.model.User;
 import com.worldtigersquad.model.WorkoutPlan;
 import com.worldtigersquad.service.TrainerService;
+import com.worldtigersquad.service.UserService;
 import com.worldtigersquad.service.WorkoutPlanService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -18,6 +21,18 @@ public class TrainerController {
 
     private final TrainerService trainerService;
     private final WorkoutPlanService workoutPlanService;
+    private final UserService userService;
+    private final PasswordEncoder passwordEncoder;
+
+    @PostMapping("/add")
+    public ResponseEntity<?> addTrainer(@RequestBody Trainer trainer) {
+        try {
+            Trainer savedTrainer = trainerService.createTrainer(trainer);
+            return ResponseEntity.ok(savedTrainer);
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body("Error adding trainer: " + e.getMessage());
+        }
+    }
 
     @GetMapping("/{id}")
     public ResponseEntity<Trainer> getTrainer(@PathVariable Long id) {
